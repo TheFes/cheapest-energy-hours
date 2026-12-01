@@ -10,13 +10,19 @@ Stubs every Home Assistant template extension the macro uses:
 
 Time is deterministic: tests set the stubbed "now" via the `ha_time` fixture
 (or call_macro's `now=` argument), which drives now(), utcnow() and
-today_at(). All stubbed datetimes are timezone-aware UTC.
+today_at(). The Home Assistant local timezone is UTC, unless a test changes it
+with the `local_tz` fixture (eg to Europe/Amsterdam).
+Entities (eg a price sensor with raw_today/raw_tomorrow attributes) are added
+with add_entity(); render() renders any template, like the documentation
+examples.
 """
 from __future__ import annotations
 
+import json
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import jinja2
 import pytest
@@ -29,12 +35,31 @@ MACRO_FILE = "cheapest_energy_hours.jinja"
 # ---------------------------------------------------------------------------
 
 _STUB_NOW = {"now": datetime(2024, 1, 2, 12, 0, 0, tzinfo=timezone.utc)}
+_LOCAL = {"tz": timezone.utc}
 
 
 def set_now(dt: datetime) -> None:
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.replace(tzinfo=_LOCAL["tz"])
     _STUB_NOW["now"] = dt
+
+
+def set_tz(tz) -> None:
+    """Set the Home Assistant local timezone (UTC unless a test changes it)."""
+    _LOCAL["tz"] = ZoneInfo(tz) if isinstance(tz, str) else tz
+
+
+@pytest.fixture(autouse=True)
+def _reset_tz():
+    set_tz(timezone.utc)
+    yield
+    set_tz(timezone.utc)
+
+
+@pytest.fixture()
+def local_tz():
+    """Fixture returning a setter for the Home Assistant local timezone."""
+    return set_tz
 
 
 @pytest.fixture()
@@ -44,7 +69,7 @@ def ha_time():
 
 
 def _now() -> datetime:
-    return _STUB_NOW["now"]
+    return _STUB_NOW["now"].astimezone(_LOCAL["tz"])
 
 
 def _utcnow() -> datetime:
@@ -52,7 +77,7 @@ def _utcnow() -> datetime:
 
 
 def _today_at(value: str = "") -> datetime:
-    n = _STUB_NOW["now"]
+    n = _now()
     hour, minute = 0, 0
     if isinstance(value, str) and ":" in value:
         parts = value.split(":")
@@ -66,13 +91,15 @@ def _today_at(value: str = "") -> datetime:
 
 def _as_datetime(value, default=None):
     if isinstance(value, datetime):
-        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        return value if value.tzinfo else value.replace(tzinfo=_LOCAL["tz"])
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return datetime.fromtimestamp(value, tz=timezone.utc)
     if isinstance(value, str):
         try:
             dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
         except ValueError:
             return default
-        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        return dt if dt.tzinfo else dt.replace(tzinfo=_LOCAL["tz"])
     return default
 
 
@@ -80,7 +107,7 @@ def _as_local(value):
     dt = _as_datetime(value)
     if dt is None:
         raise ValueError(f"as_local: cannot parse {value!r}")
-    return dt.astimezone(timezone.utc)  # test "local" timezone is UTC
+    return dt.astimezone(_LOCAL["tz"])  # UTC, unless a test sets local_tz
 
 
 def _as_timestamp(value, default=None):
@@ -103,7 +130,9 @@ def _is_number(value) -> bool:
 
 
 def _has_value(entity_id) -> bool:
-    return entity_id not in (None, "", "unknown", "unavailable")
+    """HA has_value: the entity exists and is not unknown or unavailable."""
+    state = STATES.get(entity_id) if isinstance(entity_id, str) else None
+    return state is not None and state.state not in ("unknown", "unavailable")
 
 
 def _ha_bool(value, default=False):
@@ -174,19 +203,56 @@ def _as_function(macro):
 
 
 # ---------------------------------------------------------------------------
-# sensor stubs (only used by macro paths that need a real sensor; tests pass
-# price_data instead, so these are never meaningfully exercised)
+# entity stubs: add_entity() registers a state with attributes, which is then
+# available through states.sensor, states['sensor.x'], state_attr() and
+# has_value, like in Home Assistant. The registry is cleared before every test.
 # ---------------------------------------------------------------------------
 
+STATES: dict = {}
+
+
+class _State:
+    def __init__(self, entity_id, state, attributes):
+        self.entity_id = entity_id
+        self.domain = entity_id.split(".", 1)[0]
+        self.state = state
+        self.attributes = attributes
+
+
+def add_entity(entity_id: str, state="ok", **attributes) -> None:
+    STATES[entity_id] = _State(entity_id, str(state), attributes)
+
+
+@pytest.fixture(autouse=True)
+def _clear_entities():
+    STATES.clear()
+    yield
+    STATES.clear()
+
+
 class _States:
-    sensor: list = []
+    def __call__(self, entity_id):
+        state = STATES.get(entity_id)
+        return "unknown" if state is None else state.state
 
     def __getitem__(self, entity_id):
-        raise KeyError(entity_id)
+        return STATES[entity_id]
+
+    def __getattr__(self, domain):
+        if domain.startswith("_"):
+            raise AttributeError(domain)
+        return [s for s in STATES.values() if s.domain == domain]
+
+
+def _is_state(entity_id, value) -> bool:
+    state = STATES.get(entity_id)
+    values = value if isinstance(value, list) else [value]
+    return state is not None and state.state in values
 
 
 def _state_attr(entity_id, attribute):
-    return None
+    state = STATES.get(entity_id)
+    return None if state is None else state.attributes.get(attribute)
 
 
 class _LenientUndefined(jinja2.Undefined):
@@ -220,6 +286,7 @@ def make_env() -> jinja2.Environment:
         timedelta=timedelta,
         states=_States(),
         state_attr=_state_attr,
+        is_state=_is_state,
         iif=_iif,
         int=int,
         float=float,
@@ -237,6 +304,7 @@ def make_env() -> jinja2.Environment:
         iif=_iif,
         round=_ha_round,
         combine=lambda d, other: {**d, **other},
+        from_json=json.loads,
     )
     env.tests.update(
         is_number=_is_number,
@@ -323,3 +391,10 @@ def reference_weighted_best(slots, slot_minutes, weights, start, end, lowest=Tru
         if best is None or (avg < best[0] if lowest else avg > best[0]):
             best = (avg, s0 + timedelta(minutes=c))
     return best
+
+
+def render(source: str, now: datetime | None = None, **variables) -> str:
+    """Render a full template (eg a documentation example) and return the text."""
+    if now is not None:
+        set_now(now)
+    return make_env().from_string(source).render(**variables)

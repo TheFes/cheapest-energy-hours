@@ -20,11 +20,11 @@ To use the blueprint, first import it using the button below:
 [![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FTheFes%2Fcheapest-energy-hours%2Fblob%2Fmain%2Fblueprints%2Fenergy_price_sensor.yaml)
 
 Note that after importing the blueprint it will **<ins>not</ins>** be shown in Settings > Automations & Scenes > Blueprints. Only automation and script blueprints will be shown there. 
-There is currently no GUI support for template blueprints, so you need to use them with YAML configuration. For the supported integrations you will find examples below. After adding the YAML for the template sensor, you need to reload templates from [Developer tools > YAML](<https://my.home-assistant.io/redirect/server_controls/>). The prices will appear after maximum 15 minutes, or if you manually fire the `update_ceh_prices`  event in [Developer tools > Events](<https://my.home-assistant.io/redirect/developer_events/>)
+There is currently no GUI support for template blueprints, so you need to use them with YAML configuration. For the supported integrations you will find examples below. After adding the YAML for the template sensor, you need to reload templates from [Developer tools > YAML](<https://my.home-assistant.io/redirect/server_controls/>). The prices will appear after maximum 15 minutes, or if you manually fire the `update_ceh_prices` event in [Developer tools > Events](<https://my.home-assistant.io/redirect/developer_events/>)
 
 When using the template sensor created by this blueprint there is no need to provide settings for `attr_today`, `attr_tomorrow`, `attr_all`, `time_key` or `value_key` for the cheapest energy hours macro. The default settings will already be correct.
 
-**<ins>Note:</ins>** This blueprint will create a template entity with a exceptionally large attribute with all the prices, especially when 15 minute prices are used. It will store 288 items (3 days with 96 items per day) with the date and time and the price for all those items. It is advisable to exclude this sensor from being included in the database. You can do that using the [recorder integration](<https://www.home-assistant.io/integrations/recorder/>). This can only be done using YAML, the below example excludes the template sensor from your database. For more information how to use includes and excludes for the recorder integration, see the [documentation](<https://www.home-assistant.io/integrations/recorder/>). 
+**<ins>Note:</ins>** This blueprint will create a template entity with an exceptionally large attribute with all the prices, especially when 15 minute prices are used. It will store 288 items (3 days with 96 items per day) with the date and time and the price for all those items. It is advisable to exclude this sensor from being included in the database. You can do that using the [recorder integration](<https://www.home-assistant.io/integrations/recorder/>). This can only be done using YAML, the below example excludes the template sensor from your database. For more information how to use includes and excludes for the recorder integration, see the [documentation](<https://www.home-assistant.io/integrations/recorder/>). 
 ```yaml
 recorder:
   exclude:
@@ -47,7 +47,7 @@ Note that this can lead to issues if the custom Tibber or custom Nordpool integr
 The config entry id for the integration to be used by the blueprint. The blueprint will try to find this based on the source, but as it takes the first config entry id it can find, it can be advised to enter it yourself if you have multiple instances of the same integration. To find it the easiest method is to go to [Developer tools > Action](<https://my.home-assistant.io/redirect/developer_services/>) and use one of the actions provided by the integration in GUI mode, select the config entry and then switch to YAML mode.
 ***
 ### **<ins>resolution</ins>** <span style="color:grey">_integer (default: 15, possible options: 15, 30, 60)_</span>
-This setting is only used for Nordpool. By default 15 minute prices are fetched from Norpool, but you can set this to 30 or 60 to get the prices for those time periods. If you set it to any other value than 15, 30 or 60, then 15 minute resolution will be used.
+This setting is only used for Nordpool. By default 15 minute prices are fetched from Nordpool, but you can set this to 30 or 60 to get the prices for those time periods. If you set it to any other value than 15, 30 or 60, then 15 minute resolution will be used.
 ***
 ### **<ins>add_vat</ins>** <span style="color:grey">_float (default: 0)_</span>
 VAT percentage which will be added to the prices
@@ -75,7 +75,7 @@ template:
     unique_id: 9aedf25f-cfa7-4603-bcff-3f0c22a59fa1
 ```
 
-#### ENERGYZERO AND EASYENERGY
+#### ENERGYZERO
 
 ```yaml
 template:
