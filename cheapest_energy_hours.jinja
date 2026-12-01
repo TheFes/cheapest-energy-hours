@@ -120,9 +120,10 @@
 {%- macro _rebuild_data_macro(data, time_key='start', value_key='value', price_factor=1, use_hourly_avg=false, time=none, force_dph=0, returns=none) -%}
     {%- set rebuild = namespace(data=[]) -%}
     {%- if not force_dph -%}
-        {%- for item in data -%}
+        {#- skip items without a numeric price (eg none for hours which are not published yet), and convert numeric strings -#}
+        {%- for item in data if item[value_key] | is_number -%}
             {%- set time = as_datetime(item[time_key]).astimezone(utcnow().tzinfo) -%}
-            {%- set rebuild.data = rebuild.data + [{time_key: time, value_key: item[value_key] * price_factor}] -%}
+            {%- set rebuild.data = rebuild.data + [{time_key: time, value_key: item[value_key] | float * price_factor | float(1)}] -%}
         {%- endfor -%}
         {%- set output = rebuild.data | sort(attribute=time_key) -%}
         {#- determine datapoints per hour for each day based on the smallest gap between consecutive datapoints
@@ -249,7 +250,7 @@
                                         plot_attr='energy_plots',
                                         split=false,
                                         use_hourly_avg=false,
-                                        source_settings='nordpool',
+                                        source_settings='default',
                                         min_split_hours=none
                                     )
             -%}
@@ -477,8 +478,10 @@
                     {%- else -%}
                         {%- set end = today_at(end) if end is string and ':' in end and end | replace(':', '') | is_number else today_at() -%}
                         {%- set end = end + day if end == today_at() else end -%}
-                        {#- a window that crosses midnight (eg 20:00-08:00) is placed by the check below, so include_tomorrow must not push its end a day further -#}
-                        {%- set end = end + day if include_tomorrow and not original_start > end else end -%}
+                        {#- a window that crosses midnight (eg 20:00-08:00) is placed by the check below, so include_tomorrow must not push its end a day further.
+                            Compare the times of day, as original_start is already moved to tomorrow when include_today is false -#}
+                        {%- set crosses_midnight = original_start.time() > end.time() and (end.hour, end.minute) != (0, 0) -%}
+                        {%- set end = end + day if include_tomorrow and not crosses_midnight else end -%}
                      {%- endif -%}
                      {%- if original_start > end -%} {#- START = 20:00, END = 8:00 -#}
                         {%- if end > _now and not start_is_dt -%} {#- NOW() = 04:00, END = 8:00 -#}
@@ -521,7 +524,7 @@
                     {%- set remain = _div_calc(seconds, h, dph, no_weight_points, before=before, mode='remain') | int -%} 
                     {%- set end = end + timedelta(seconds=remain * (-1 if mode == 'is_now' else 1)) -%}
                 {#- set hours if in case hours='all' -#}
-                    {%- set end_data = (data | last)[time_key] + timedelta(hours=1/dph) -%}
+                    {%- set end_data = (data | last)[time_key] + timedelta(hours=1/dph) if data else end -%}
                     {%- set end_data = [end, end_data] | min -%}
                     {%- set h_all = (end_data - start).total_seconds() / 3600 -%}
                     {%- set h = h_all if hours is defined and hours == 'all' else h | default(hours | default(1) | float(1)) -%}
@@ -594,7 +597,9 @@
         {%- set end_start = ((end-start).total_seconds() / 3600) | round(3) if start is datetime and end is datetime else h -%}
         {%- set valid_sensor = sensor | default('unknown') | has_value -%}
         {%- set valid_pt = (price_tolerance is string and price_tolerance[-1] == '%' and price_tolerance[:-1] | is_number) or price_tolerance | is_number%}
-        {%- set all_keys = iif(data) and time_key in data and value_key in data -%}
+        {%- set all_keys = iif(data) and data[0] is mapping and time_key in data[0] and value_key in data[0] -%}
+        {#- weights finer than the price slots are handled on a common grid (see below), so they don't need to divide the price slots -#}
+        {%- set fine_weights = all_keys and weight is list and wp_minutes < dp_minutes and not (mode == 'split' or split) -%}
         {%- set errors = [
                             "No valid sensor found" if price_data is none and not valid_sensor,
                             "No valid data in {}".format(sensor) if price_data is none and data == [] and valid_sensor,
@@ -612,7 +617,7 @@
                             "Selected program '{}' is not available or has no data".format(program) if program is not none and w is none,
                             "Selected start parameter is after the end parameter" if start_end and data,
                             "{} hours between start and end, where {} hours are required".format(end_start, h | round(3)) if not start_end and end_start < h | round(3) and data,
-                            "Invalid combination of source data points per hour '{}' and number of weight points '{}'".format(dp, dph) if all_keys and not wp_check
+                            "Invalid combination of source data points per hour '{}' and number of weight points '{}'".format(dph, no_weight_points) if all_keys and not wp_check and not fine_weights
                         ] | select() | list
         -%}
         {%- set use_voe = value_on_error is defined -%}
@@ -643,13 +648,17 @@
                         {%- set dp = ((h * dph) - 0.05) | round(0, 'ceil') | int -%}
                         {%- set dp_minutes, wp_minutes = 60 / dph, 60 / no_weight_points -%}
                 {# add weights for additional datapoints if needed #}
-                    {%- elif dp_minutes < wp_minutes and w is not none -%}
+                    {#- weight points coarser than the prices: repeat each weight for every price slot in it.
+                        Also without weights, so the selection still covers the full number of hours -#}
+                    {%- elif dp_minutes < wp_minutes -%}
                         {%- set multiplier = (wp_minutes/dp_minutes) | round | int -%}
-                        {%- set weight_adjust = namespace(weight=[]) -%}
-                        {%- for item in w -%}
-                            {%- set weight_adjust.weight = weight_adjust.weight + [item] * multiplier -%}
-                        {%- endfor -%}
-                        {%- set w = weight_adjust.weight -%}
+                        {%- if w is not none -%}
+                            {%- set weight_adjust = namespace(weight=[]) -%}
+                            {%- for item in w -%}
+                                {%- set weight_adjust.weight = weight_adjust.weight + [item] * multiplier -%}
+                            {%- endfor -%}
+                            {%- set w = weight_adjust.weight -%}
+                        {%- endif -%}
                         {%- set no_weight_points = no_weight_points * multiplier -%}
                     {%- endif -%}
             {#- debugging data -#}
@@ -703,6 +712,12 @@
                         {%- endfor -%}
                         {%- set values = ns.new_values -%}
                     {%- endif -%}
+                    {#- determine extreme_now: is the current price the lowest (highest) in the selected period, within the price tolerance.
+                        data is sorted on time, so the current price is the last one which started before now -#}
+                        {%- set range_prices = values | map(attribute=value_key) | list -%}
+                        {%- set compare_price = (range_prices | min + pt) if lowest else (range_prices | max - pt) -%}
+                        {%- set current_price = data | selectattr(time_key, '<=', _now) | map(attribute=value_key) | list | last | default(none) -%}
+                        {%- set extreme_now = current_price is not none and ((current_price <= compare_price) if lowest else (current_price >= compare_price)) -%}
                     {%- set split = mode == 'split' or split -%}
                     {%- set pr = precision | default(5) -%}
                     {%- if split -%} {#- start of calculations for split -#}
@@ -834,6 +849,9 @@
                                                     min = min | round(pr),
                                                     max = max | round(pr),
                                                     average = list | average | round(pr),
+                                                    weighted_average = list | average | round(pr),
+                                                    estimated_costs = (list | sum * kwh | float / list | count) | round(pr) if kwh is not none else 'unknown',
+                                                    extreme_now = extreme_now,
                                                     start = _format_date(as_datetime(split_all[0].start), time_format),
                                                     end = _format_date(as_datetime(split_all[-2].end), time_format),
                                                     time_min = _format_date(as_datetime(time_min), time_format | default(none)),
@@ -949,14 +967,7 @@
                                     {%- set output.estimated_costs = output.estimated_costs | round(pr) if loop.last else output.estimated_costs -%}
                                 {%- endfor -%}
                             {%- endif -%}
-                        {#- determine extreme_now -#}
-                            {%- 
-                                set compare_price = values | map(attribute=value_key) | min + pt
-                                if lowest
-                                else values | map(attribute=value_key) | max - pt
-                            -%}
-                            {%- set current_price = data | sort(attribute=time_key, reverse=true) | selectattr(time_key, '<=', _now) | map(attribute=value_key) | list | first | default(none) -%}
-                            {%- set output.extreme_now = current_price is not none and current_price <= compare_price if lowest else current_price >= compare_price -%}
+                            {%- set output.extreme_now = extreme_now -%}
                         {#- output date based on the selected mode -#}
                             {%- if mode == 'all' -%}
                                 {%- set macro_output = dict(
