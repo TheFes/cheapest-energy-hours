@@ -22,7 +22,7 @@ Outputs debug data besides the actual output of the macro
 The number of decimals used for the price output
 ***
 ### **percentile** <span style="color:grey">_float (default: 0.2)_</span>
-A fraction from `0` to `1` used by the percentile output modes. For example, `percentile=0.2` selects the price cutoff for the 20% tail. The cutoff is the nearest-rank price in the configured time range; when prices tie at the cutoff, more than the requested fraction may match.
+A fraction from `0` to `1` used by `mode='percentile_high'` and `mode='percentile_low'`. For example, `percentile=0.2` selects the price cutoff for the highest or lowest 20% of prices in the configured time range. These modes ignore `hours`. The cutoff is the nearest-rank price; when prices tie at the cutoff, more than the requested fraction may match.
 ***
 ### **time_format** <span style="color:grey">_string (default: none)_</span>
 You can use `time12` for the 12-hour format including `AM` or `PM`, `time24` for the 24-hour format, or any custom format using the variables from the python strftime method ([cheatsheet](https://strftime.org)). `time_format='isoformat'` can be used to make the macro not use datetime objects as output, but let it return isoformat datetime strings instead, this is set by default when `mode='all'` is used or `debug` is set to `true`. In other cases the default time format is to return full datetime objects. This can be forced in `mode='all'` by setting `time_format='datetime'`.
@@ -62,9 +62,9 @@ Will be used as output instead of error messages. So e.g. in combination with `m
 |`is_now`|boolean|`true` if the current time is within the selected time period, otherwise `false`|
 |`extreme_now`|boolean|`true` if the current price matches the lowest (or highest in case `lowest=false`) price in the time range, otherwise `false`. Can be used in combination with `price_tolerance`|
 |`estimated_costs`|number|The estimated costs based on the `kwh` and optionally the `weight` input. Returns `unknown` when `kwh` is not provided|
-|`top`|number|The price cutoff for the requested fraction of highest prices in the configured time range|
-|`bottom`|number|The price cutoff for the requested fraction of lowest prices in the configured time range|
-|`all`|dictionary|All the above modes in a dictionary. This can be useful if you need more than one output mode for the same selection. Besides the data from all modes above, it will also output the number of hours used for the calculation (it can differ from the input because of the calculation to split the data), the number of datapoints per hour used for the calculations, and the total number of datapoints. [example](#example-output-modeall)|
+|`percentile_high`|number|The price cutoff for the requested fraction of highest prices in the configured time range|
+|`percentile_low`|number|The price cutoff for the requested fraction of lowest prices in the configured time range|
+|`all`|dictionary|All the above modes in a dictionary. This can be useful if you need more than one output mode for the same selection. Besides the data from all modes above, it will also output the number of hours used for the calculation (it can differ from the input because of the calculation to split the data), the number of datapoints per hour used for the calculations, and the total number of datapoints. The percentile cutoffs use `percentile` (default `0.2`). [example](#example-output-modeall)|
 |`split`|list|The same as when `split=true, mode='all'` is set|
 
 The datetimes are datetime objects, unless `time_format` is set. In `mode='all'` they are isoformat strings.
@@ -89,6 +89,8 @@ The datetimes are datetime objects, unless `time_format` is set. In `mode='all'`
   "is_now": false,
   "extreme_now": false,
   "estimated_costs": 0.45,
+  "percentile_high": 0.31,
+  "percentile_low": 0.16,
   "datapoints_per_hour": 1,
   "hours": 3.0,
   "datapoints": 3

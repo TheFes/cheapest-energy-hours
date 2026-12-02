@@ -17,6 +17,7 @@ Use [`value_on_error`](./4-data_output.md) to return something else (like `false
 |Time key '{time_key}' not found in data|The time key can not be found in the source data, you might need to provide a `time_key` parameter|
 |Value key '{value_key}' not found in data|The value key can not be found in the source data, you might need to provide a `value_key` parameter|
 |Invalid mode '{mode}' selected|An invalid value for the `mode` parameter was provided, check the [output modes](./4-data_output.md#output-modes)|
+|Numeric input between 0 and 1 expected for percentile, '{value}' can not be processed as a fraction|`percentile` must be a number from `0` to `1` when using `mode='percentile_high'`, `mode='percentile_low'` or `mode='all'`|
 |Boolean input expected for {parameter}, '{value}' can not be processed as a boolean|The mentioned parameter (`include_today`, `include_tomorrow`, `look_ahead`, `lowest` or `latest_possible`) expects a boolean input. You can provide values like `0`, `false`, `"True"` but not `"banana"`|
 |Numeric input or percentage expected for price_tolerance, '{value}' can not be processed as a float or percentage|`price_tolerance` should be a number like `0.02` or a percentage like `"5%"`|
 |Numeric input expected for kwh, '{value}' can not be processed as a float|`kwh` should be a number like `1.5` or `"1.5"`|

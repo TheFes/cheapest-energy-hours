@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+import pytest
+
 from .conftest import call_macro, make_price_data
 
 UTC = timezone.utc
@@ -7,7 +9,7 @@ DAY = datetime(2024, 1, 2, 0, 0, tzinfo=UTC)
 NOW = datetime(2024, 1, 2, 12, 0, tzinfo=UTC)
 
 
-def test_top_percentile_returns_cutoff_in_configured_window():
+def test_high_percentile_returns_cutoff_in_configured_window():
     data = make_price_data(DAY, 60, list(range(24)))
 
     result = call_macro(
@@ -17,14 +19,14 @@ def test_top_percentile_returns_cutoff_in_configured_window():
         end="14:00",
         hours=1,
         price_factor=2,
-        mode="top",
+        mode="percentile_high",
         percentile=0.2,
     )
 
     assert result == 24
 
 
-def test_bottom_percentile_returns_cutoff_in_configured_window():
+def test_low_percentile_returns_cutoff_in_configured_window():
     data = make_price_data(DAY, 60, list(range(24)))
 
     result = call_macro(
@@ -33,11 +35,27 @@ def test_bottom_percentile_returns_cutoff_in_configured_window():
         start="04:00",
         end="14:00",
         hours=1,
-        mode="bottom",
+        mode="percentile_low",
         percentile=0.2,
     )
 
     assert result == 5
+
+
+@pytest.mark.parametrize("mode", ["percentile_high", "percentile_low"])
+def test_percentile_ignores_hours_when_window_is_shorter(mode):
+    data = make_price_data(DAY, 60, list(range(24)))
+
+    result = call_macro(
+        now=NOW,
+        price_data=data,
+        start="12:00",
+        end="13:00",
+        hours=3,
+        mode=mode,
+    )
+
+    assert result == 12
 
 
 def test_all_mode_includes_percentile_cutoffs_by_default():
@@ -52,8 +70,8 @@ def test_all_mode_includes_percentile_cutoffs_by_default():
         mode="all",
     )
 
-    assert result["top"] == 12
-    assert result["bottom"] == 5
+    assert result["percentile_high"] == 12
+    assert result["percentile_low"] == 5
 
 
 def test_percentile_mode_requires_fraction_between_zero_and_one():
@@ -63,7 +81,7 @@ def test_percentile_mode_requires_fraction_between_zero_and_one():
         now=NOW,
         price_data=data,
         hours=1,
-        mode="top",
+        mode="percentile_high",
         percentile=1.1,
     )
 

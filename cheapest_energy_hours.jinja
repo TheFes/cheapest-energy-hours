@@ -216,7 +216,7 @@
                                     min_split_hours=none,
                                     returns=none
                                 ) -%}
-    {%- set modes = ['min', 'max', 'average', 'start', 'end', 'list', 'weighted_average','time_min','time_max', 'split', 'all', 'is_now', 'extreme_now', 'estimated_costs', 'top', 'bottom'] -%}
+    {%- set modes = ['min', 'max', 'average', 'start', 'end', 'list', 'weighted_average','time_min','time_max', 'split', 'all', 'is_now', 'extreme_now', 'estimated_costs', 'percentile_high', 'percentile_low'] -%}
     {#- set input for debugging -#}
         {%- if debug -%}
             {%- set defaults = dict(
@@ -446,7 +446,7 @@
                             else none
                 -%}
             {#- set number of hours based on weight points in case hours setting is not provided -#}
-                {%- if mode in ['extreme_now', 'top', 'bottom'] -%}
+                {%- if mode in ['extreme_now', 'percentile_high', 'percentile_low'] -%}
                     {%- set h = 1 / dph -%}
                 {%- elif w and hours is undefined -%}
                     {%- set h = (w | count / no_weight_points | default(1)) -%}
@@ -603,7 +603,7 @@
         {%- set valid_pt = (price_tolerance is string and price_tolerance[-1] == '%' and price_tolerance[:-1] | is_number) or price_tolerance | is_number%}
         {%- set all_keys = iif(data) and data[0] is mapping and time_key in data[0] and value_key in data[0] -%}
         {#- weights finer than the price slots are handled on a common grid (see below), so they don't need to divide the price slots -#}
-        {%- set fine_weights = all_keys and weight is list and wp_minutes < dp_minutes and not (mode in ['split', 'top', 'bottom'] or split) -%}
+        {%- set fine_weights = all_keys and weight is list and wp_minutes < dp_minutes and not (mode in ['split', 'percentile_high', 'percentile_low'] or split) -%}
         {%- set valid_percentile = percentile | is_number and percentile | float >= 0 and percentile | float <= 1 -%}
         {%- set all_keys = iif(data) and data[0] is mapping and time_key in data[0] and value_key in data[0] -%}
         {%- set errors = [
@@ -613,7 +613,7 @@
                             "Time key '{}' not found in data".format(time_key) if data and time_key not in data[0],
                             "Value key '{}' not found in data".format(value_key) if data and value_key not in data[0],
                             "Invalid mode '{}' selected".format(mode) if mode not in modes,
-                            "Numeric input between 0 and 1 expected for percentile, '{}' can not be processed as a fraction".format(percentile) if mode in ['top', 'bottom', 'all'] and not valid_percentile,
+                            "Numeric input between 0 and 1 expected for percentile, '{}' can not be processed as a fraction".format(percentile) if mode in ['percentile_high', 'percentile_low', 'all'] and not valid_percentile,
                             "Boolean input expected for include_today, '{}' can not be processed as a boolean".format(include_today) if include_today | bool("") is not boolean,
                             "Boolean input expected for include_tomorrow, '{}' can not be processed as a boolean".format(include_tomorrow) if include_tomorrow | bool("") is not boolean,
                             "Boolean input expected for look_ahead, '{}' can not be processed as a boolean".format(look_ahead) if look_ahead | bool("") is not boolean,
@@ -647,7 +647,7 @@
         {%- else -%}
             {#- rebuild data again to match no_weight_points -#}
                 {#- weights finer than the prices (eg per-minute weights on 15-minute prices): keep the price slots instead of upsampling them -#}
-                    {%- set mw = w is not none and dp_minutes > wp_minutes and not (mode in ['split', 'top', 'bottom'] or split) -%}
+                    {%- set mw = w is not none and dp_minutes > wp_minutes and not (mode in ['split', 'percentile_high', 'percentile_low'] or split) -%}
                 {# split hours if needed #}
                     {%- if dp_minutes > wp_minutes and not mw -%}
                         {% set data, dph = _rebuild_data(data, time_key, value_key, price_factor, use_hourly_avg, _now, no_weight_points) %}
@@ -729,9 +729,9 @@
                     {%- set percentile_prices = percentile_prices | sort | list -%}
                     {%- set percentile_count = [((percentile_prices | count * (percentile | float)) | round(0, 'ceil') | int), 1] | max -%}
                     {%- set percentile_count = [percentile_count, percentile_prices | count] | min -%}
-                    {%- set percentile_top = percentile_prices[percentile_prices | count - percentile_count] | round(precision | default(5)) -%}
-                    {%- set percentile_bottom = percentile_prices[percentile_count - 1] | round(precision | default(5)) -%}
-                    {%- set split = mode == 'split' or (split and mode not in ['top', 'bottom']) -%}
+                    {%- set percentile_high = percentile_prices[percentile_prices | count - percentile_count] | round(precision | default(5)) -%}
+                    {%- set percentile_low = percentile_prices[percentile_count - 1] | round(precision | default(5)) -%}
+                    {%- set split = mode == 'split' or (split and mode not in ['percentile_high', 'percentile_low']) -%}
                     {%- set pr = precision | default(5) -%}
                     {%- if split -%} {#- start of calculations for split -#}
                         {# check if a minimum number of hours for split is provided #}
@@ -870,8 +870,8 @@
                                                     time_min = _format_date(as_datetime(time_min), time_format | default(none)),
                                                     time_max = _format_date(as_datetime(time_max), time_format | default(none)),
                                                     is_now = is_now,
-                                                    top = percentile_top,
-                                                    bottom = percentile_bottom,
+                                                    percentile_high = percentile_high,
+                                                    percentile_low = percentile_low,
                                                     all = split_all
                                                 )
                             -%} 
@@ -998,15 +998,15 @@
                                                         is_now=output.is_now,
                                                         extreme_now=output.extreme_now,
                                                         estimated_costs=output.estimated_costs,
-                                                        top=percentile_top,
-                                                        bottom=percentile_bottom,
+                                                        percentile_high=percentile_high,
+                                                        percentile_low=percentile_low,
                                                         datapoints_per_hour=dph,
                                                         hours=h | default(hours | default(1, true) | float(1)),
                                                         datapoints=dp
                                                     )
                                 -%}
-                            {%- elif mode in ['top', 'bottom'] -%}
-                                {%- set macro_output = percentile_top if mode == 'top' else percentile_bottom -%}
+                            {%- elif mode in ['percentile_high', 'percentile_low'] -%}
+                                {%- set macro_output = percentile_high if mode == 'percentile_high' else percentile_low -%}
                             {%- else -%}
                                 {%- set macro_output = output[mode] -%}
                             {%- endif -%}
