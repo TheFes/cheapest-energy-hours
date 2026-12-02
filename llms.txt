@@ -1,0 +1,34 @@
+# Cheapest Energy Hours
+
+> A Jinja macro for Home Assistant (2024.11 or newer) that finds the cheapest (or most expensive) block of time in dynamic energy prices, and returns its start or end time, its prices, or whether it is active now. It is installed as a custom template from the Home Assistant Marketplace (or HACS on versions before 2026.11), and imported with `{% from 'cheapest_energy_hours.jinja' import cheapest_energy_hours %}`.
+
+Key rules when writing templates with this macro:
+
+- Import the macro in every template that uses it.
+- Pass the price sensor first (or as `sensor=`), and all other parameters as keyword arguments (`hours=3`, `mode='is_now'`).
+- The output is a native type: a datetime for `mode='start'` (default), a number, a boolean, a list or a dict. Errors are returned as a string starting with `1 error:`; use `value_on_error` to return something else.
+- Only today is searched by default. Add `include_tomorrow=true` for tomorrow's prices and `look_ahead=true` to skip the past.
+- For a period over midnight use `start='22:00', end='08:00'`, without `include_tomorrow`.
+- `source_settings` values use hyphens: `'entso-e'`, `'amber-electric'`.
+
+## Reference
+
+- [LLM reference](https://github.com/TheFes/cheapest-energy-hours/blob/main/documentation/llm-reference.md): all parameters with defaults, output modes, source settings, errors and verified examples on one page. Read this first.
+- [Macro source](https://github.com/TheFes/cheapest-energy-hours/blob/main/cheapest_energy_hours.jinja): the macro itself.
+
+## Documentation
+
+- [How to use](https://github.com/TheFes/cheapest-energy-hours/blob/main/documentation/0-how-to.md): import and important notes
+- [Source data](https://github.com/TheFes/cheapest-energy-hours/blob/main/documentation/1-source_data.md): `sensor`, `price_data`, `source_settings`, attributes and keys per energy provider
+- [Basic data selection](https://github.com/TheFes/cheapest-energy-hours/blob/main/documentation/2-basic_data.md): `hours`, `start`, `end`, `include_today`, `include_tomorrow`, `look_ahead`
+- [Advanced data selection](https://github.com/TheFes/cheapest-energy-hours/blob/main/documentation/3-advanced_data.md): `weight`, `no_weight_points`, `kwh`, `program`
+- [Data output](https://github.com/TheFes/cheapest-energy-hours/blob/main/documentation/4-data_output.md): `mode`, `split`, `time_format`, `price_factor`, `lowest`, `price_tolerance`, `value_on_error`
+- [Error handling](https://github.com/TheFes/cheapest-energy-hours/blob/main/documentation/5-error_handling.md): all error messages
+- [Example: dishwasher overnight](https://github.com/TheFes/cheapest-energy-hours/blob/main/documentation/6a-dishwasher_overnight.md): trigger-based template sensor and automation
+- [Example: charge the car](https://github.com/TheFes/cheapest-energy-hours/blob/main/documentation/6b-charge_car.md): binary sensor with `split` and `mode='is_now'`
+
+## Optional
+
+- [Energy price sensor blueprint](https://github.com/TheFes/cheapest-energy-hours/blob/main/documentation/blueprints/energy_price_sensor.md): price sensor for the core Nordpool, Tibber, EnergyZero and EasyEnergy integrations
+- [Energy plot package](https://github.com/TheFes/cheapest-energy-hours/blob/main/example_package/README.md): record the energy use of a device for `weight` and `program`
+- [README](https://github.com/TheFes/cheapest-energy-hours/blob/main/README.md): overview and installation
