@@ -14,7 +14,7 @@ You need to provide some details as script variables:
 |variable|mandatory|type|default|example|description|
 |---|---|---|---|---|---|
 |description|no|string|`"unknown"`|`"washing machine"`|Description which will be used as key for the device the data is plotted|
-|sensor|yes|string|`none`|`"sensor.wasmachine_energy"`|The energy sensor used to track the usage of the device|
+|sensor|yes|string|`none`|`"sensor.wasmachine_energy"`|The energy sensor used to track the usage of the device. It must have an energy unit (`kWh`, `Wh`, `MWh`, `GWh`, `J`, `kJ`, `MJ` or `GJ`), a power sensor (`W`) can't be used. If another sensor is used, the script stops and shows a persistent notification. Other units than `kWh` are converted to `kWh`|
 |no_weight_points|no|integer|`4`|`2`|The number of weight points per hour|
 |stop_entity|yes|string|`none`|`sensor.washing_machine`|An entity which is used to define when the script should stop sending data. This can be provided by the device, but can also be a input_boolean or binary_sensor which is eg toggled based on the power usage of the device|
 |stop_state|yes|string|`none`|`"off"`|The state the `stop_entity` should be on to stop the script|
