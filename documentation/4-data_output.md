@@ -21,7 +21,7 @@ Outputs debug data besides the actual output of the macro
 ### **precision** <span style="color:grey">_integer (default: 5)_</span>
 The number of decimals used for the price output
 ***
-### **percentile** <span style="color:grey">_float (required for `mode='top'` or `mode='bottom'`)_</span>
+### **percentile** <span style="color:grey">_float (default: 0.2)_</span>
 A fraction from `0` to `1` used by the percentile output modes. For example, `percentile=0.2` selects the price cutoff for the 20% tail. The cutoff is the nearest-rank price in the configured time range; when prices tie at the cutoff, more than the requested fraction may match.
 ***
 ### **time_format** <span style="color:grey">_string (default: none)_</span>

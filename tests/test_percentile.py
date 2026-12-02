@@ -40,6 +40,22 @@ def test_bottom_percentile_returns_cutoff_in_configured_window():
     assert result == 5
 
 
+def test_all_mode_includes_percentile_cutoffs_by_default():
+    data = make_price_data(DAY, 60, list(range(24)))
+
+    result = call_macro(
+        now=NOW,
+        price_data=data,
+        start="04:00",
+        end="14:00",
+        hours=1,
+        mode="all",
+    )
+
+    assert result["top"] == 12
+    assert result["bottom"] == 5
+
+
 def test_percentile_mode_requires_fraction_between_zero_and_one():
     data = make_price_data(DAY, 60, list(range(24)))
 

@@ -613,7 +613,7 @@
                             "Time key '{}' not found in data".format(time_key) if data and time_key not in data[0],
                             "Value key '{}' not found in data".format(value_key) if data and value_key not in data[0],
                             "Invalid mode '{}' selected".format(mode) if mode not in modes,
-                            "Numeric input between 0 and 1 expected for percentile, '{}' can not be processed as a fraction".format(percentile) if mode in ['top', 'bottom'] and not valid_percentile,
+                            "Numeric input between 0 and 1 expected for percentile, '{}' can not be processed as a fraction".format(percentile) if mode in ['top', 'bottom', 'all'] and not valid_percentile,
                             "Boolean input expected for include_today, '{}' can not be processed as a boolean".format(include_today) if include_today | bool("") is not boolean,
                             "Boolean input expected for include_tomorrow, '{}' can not be processed as a boolean".format(include_tomorrow) if include_tomorrow | bool("") is not boolean,
                             "Boolean input expected for look_ahead, '{}' can not be processed as a boolean".format(look_ahead) if look_ahead | bool("") is not boolean,
@@ -1006,12 +1006,7 @@
                                                     )
                                 -%}
                             {%- elif mode in ['top', 'bottom'] -%}
-                                {%- set percentile_prices = values | map(attribute='original_value') | list if pt != 0 else values | map(attribute=value_key) | list -%}
-                                {%- set percentile_prices = percentile_prices | sort | list -%}
-                                {%- set percentile_count = [((percentile_prices | count * (percentile | float)) | round(0, 'ceil') | int), 1] | max -%}
-                                {%- set percentile_count = [percentile_count, percentile_prices | count] | min -%}
-                                {%- set percentile_index = percentile_prices | count - percentile_count if mode == 'top' else percentile_count - 1 -%}
-                                {%- set macro_output = percentile_prices[percentile_index] | round(pr) -%}
+                                {%- set macro_output = percentile_top if mode == 'top' else percentile_bottom -%}
                             {%- else -%}
                                 {%- set macro_output = output[mode] -%}
                             {%- endif -%}
