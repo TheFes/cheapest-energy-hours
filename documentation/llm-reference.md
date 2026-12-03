@@ -11,7 +11,7 @@ This page is a complete, compact reference for language models that write Home A
 1. Every template that calls the macro must import it first, in the same template:
    `{% from 'cheapest_energy_hours.jinja' import cheapest_energy_hours %}`
 2. Pass the price sensor first, or as `sensor=`. Pass **all other parameters as keyword arguments** (`hours=3`), never by position.
-3. The macro returns **native types**: a datetime for `start`/`end`/`time_min`/`time_max`, a float for prices, a boolean for `is_now`/`extreme_now`, a list or a dict. Use `device_class: timestamp` for a sensor with a datetime state.
+3. The macro returns **native types**: a datetime for `start`/`end`/`time_min`/`time_max`, a number for prices and percentile cutoffs, a boolean for `is_now`/`extreme_now`, a list or a dict. Use `device_class: timestamp` for a sensor with a datetime state.
 4. On invalid input or missing data it returns a **string** starting with `1 error:` (or `N errors:`). Use `value_on_error` to return something else, e.g. `value_on_error=false` in a binary sensor.
 5. By default only today is searched (`00:00` today until `00:00` tomorrow), including the past. Add `include_tomorrow=true` for tomorrow's prices and `look_ahead=true` to skip the past.
 6. For a period over midnight, give a time string `start` later than `end` (`start='22:00', end='08:00'`). Do not add `include_tomorrow` for that.
@@ -77,6 +77,7 @@ When `attr_today`, `attr_tomorrow`, `attr_all`, `time_key` or `value_key` don't 
 | `price_tolerance` | float or `'N%'` | `0` | Blocks within this margin of the cheapest block count as cheapest, so the earliest (or with `latest_possible`, the latest) of them is returned. Also used by `extreme_now` |
 | `price_factor` | float | `1` | Multiply all prices, e.g. `1.21` for 21% VAT, `0.01` for cents |
 | `precision` | int | `5` | Decimals of prices |
+| `percentile` | float | `0.2` | Fraction from `0` to `1` used by `percentile_high`, `percentile_low` and `all`; prices tied at the cutoff can make the matching share larger |
 | `use_hourly_avg` | bool | `false` | Average prices per hour |
 | `time_format` | str | none | `'time24'` (`03:00`), `'time12'` (`03:00 AM`), `'isoformat'`, `'datetime'` or a strftime format. none = datetime objects (isoformat strings in mode `all`) |
 | `value_on_error` | anything | none | Returned instead of the error message |
@@ -96,6 +97,8 @@ When `attr_today`, `attr_tomorrow`, `attr_all`, `time_key` or `value_key` don't 
 | `is_now` | bool | Now is inside the block |
 | `extreme_now` | bool | The current price is the lowest (highest with `lowest=false`) between start and end, within `price_tolerance` |
 | `estimated_costs` | float | Costs of `kwh` in the block; `unknown` without `kwh` |
+| `percentile_high` | number | Price cutoff for the highest `percentile` share of prices in the configured time range; ignores `hours` |
+| `percentile_low` | number | Price cutoff for the lowest `percentile` share of prices in the configured time range; ignores `hours` |
 | `all` | dict | All of the above, plus `datapoints_per_hour`, `hours` and `datapoints` (list of dicts with `split=true`) |
 | `split` | list | Same as `split=true, mode='all'`: one dict per block (`start`, `end`, `hours`, `prices`, `is_now`) and a totals dict |
 
@@ -124,6 +127,7 @@ Format: `1 error: <message>` or `2 errors: <message>, <message>`.
 | `No valid data in provided price_data` | `price_data` is not a list of dicts |
 | `Time key '<key>' not found in data` / `Value key '<key>' not found in data` | wrong `time_key` / `value_key` |
 | `Invalid mode '<mode>' selected` | unknown `mode` |
+| `Numeric input between 0 and 1 expected for percentile, '<value>' can not be processed as a fraction` | `percentile` is not numeric or outside `0` to `1` in `percentile_high`, `percentile_low` or `all` |
 | `Boolean input expected for <parameter>, ...` | non-boolean `include_today`, `include_tomorrow`, `look_ahead`, `lowest` or `latest_possible` |
 | `Numeric input or percentage expected for price_tolerance, ...` / `Numeric input expected for kwh, ...` | invalid number |
 | `Selected program '<program>' is not available or has no data` | unknown `program` |
@@ -173,6 +177,8 @@ Each template is `{{ <call> }}` after the import line. `same, ...` repeats the p
 | `cheapest_energy_hours('sensor.energy_prices', hours=3, start='18:00', end='20:00')` | `1 error: 2.0 hours between start and end, where 3.0 hours are required` |
 | `cheapest_energy_hours('sensor.energy_prices', hours=3, mode='cheapest')` | `1 error: Invalid mode 'cheapest' selected` |
 | same, `value_on_error=false` | `False` |
+| `cheapest_energy_hours('sensor.energy_prices', mode='percentile_high', percentile=0.2)` | `0.31` |
+| `cheapest_energy_hours('sensor.energy_prices', mode='percentile_low', percentile=0.2)` | `0.19` |
 
 ## Common requests and the matching template
 

@@ -53,4 +53,4 @@ automation:
 ```
 
 ### NAVIGATION
-[CONTENTS](./0-how-to.md) | [EXAMPLE: TURN A DEVICE ON AT THE LOWEST PRICE WHILE YOU ARE SLEEPING](./6a-dishwasher_overnight.md)
+[CONTENTS](./0-how-to.md) | [EXAMPLE: DISCHARGE HOME BATTERY AT TOP 25% PRICES](./6c-discharge-percentile.md)

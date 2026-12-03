@@ -301,6 +301,7 @@ ERROR_CASES = {
     "time key": dict(price_data=make_price_data(datetime(2024, 1, 2), 60, [0.1] * 24), time_key="time"),
     "value key": dict(price_data=make_price_data(datetime(2024, 1, 2), 60, [0.1] * 24), value_key="price"),
     "mode": dict(sensor="sensor.energy_prices", mode="cheapest"),
+    "percentile": dict(sensor="sensor.energy_prices", mode="percentile_high", percentile=1.1),
     "boolean": dict(sensor="sensor.energy_prices", look_ahead="banana"),
     "price_tolerance": dict(sensor="sensor.energy_prices", price_tolerance="a lot"),
     "kwh": dict(sensor="sensor.energy_prices", kwh="much", mode="estimated_costs"),
