@@ -6,7 +6,7 @@ Based on the input received from users of the macro, I've written three examples
 
 [CHARGE THE CAR USING THE LOWEST RATES](./6b-charge_car.md)
 
-[DISCHARGE HOME BATTERY AT TOP 25% PRICES](./6c-percentile.md)
+[DISCHARGE HOME BATTERY AT TOP 25% PRICES](./6c-discharge-percentile.md)
 
 
 ### NAVIGATION
