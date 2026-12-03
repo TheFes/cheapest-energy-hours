@@ -12,6 +12,8 @@ Create a binary sensor that turns on when the current electricity price reaches 
 
 Replace the example entity IDs and select options with those provided by your electricity-price and battery integrations.
 
+Do not set `price_factor` in this call: the macro applies it to the forecast prices and threshold, while this template compares that threshold directly with the sensor's state.
+
 ```yaml
 # template binary sensor
 template:
